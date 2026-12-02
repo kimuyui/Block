@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181818">
+  <title>블록폴 — 테트리스</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #181818;
+      --elevated: #303030;
+      --ink: #ffffff;
+      --body: #969696;
+      --muted: #666666;
+      --hairline: #454545;
+      --rosso: #da291c;
+      --rosso-active: #b01e0a;
+      --focus: #f6e500;
+      --space-xxxs: 4px;
+      --space-xxs: 8px;
+      --space-xs: 16px;
+      --space-sm: 24px;
+      --space-md: 32px;
+      --space-lg: 48px;
+      --space-xl: 64px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: Inter, -apple-system, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: var(--space-lg) var(--space-sm) var(--space-md);
+    }
+    .shell { width: min(100%, 850px); }
+    header { margin: 0 0 var(--space-md); padding-bottom: var(--space-sm); border-bottom: 1px solid var(--hairline); }
+    .header-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--space-xs); }
+    .account-actions { display: flex; align-items: center; gap: var(--space-xxs); }
+    .auth-identity { max-width: 190px; overflow: hidden; color: var(--body); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .header-auth-button { min-height: 40px; padding: 11px var(--space-xs); font-size: 12px; }
+    .eyebrow { color: var(--body); font-size: 11px; font-weight: 600; letter-spacing: 1.1px; text-transform: uppercase; }
+    h1 { margin: var(--space-xxs) 0 0; font-size: clamp(36px, 6vw, 56px); line-height: 1.1; font-weight: 500; letter-spacing: -1.12px; }
+    h1 span { color: var(--rosso) !important; }
+    .subtitle { margin: var(--space-xxs) 0 0; color: var(--body); font-size: 14px; line-height: 1.5; }
+    .game-layout { display: grid; grid-template-columns: 180px 318px 180px; gap: var(--space-sm); justify-content: center; align-items: start; }
+    .side { display: flex; flex-direction: column; gap: var(--space-xs); }
+    .card { border: 1px solid var(--hairline); border-radius: 0; background: var(--elevated); padding: var(--space-xs); }
+    .card-label { color: var(--body); font-size: 11px; letter-spacing: 1.1px; font-weight: 600; text-transform: uppercase; }
+    .stat-value { margin-top: var(--space-xxs); font-size: 26px; line-height: 1.2; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.36px; }
+    .stat + .stat { margin-top: var(--space-xs); padding-top: var(--space-xs); border-top: 1px solid var(--hairline); }
+    .next-wrap { display: grid; place-items: center; height: 128px; }
+    #next, #hold { width: 120px; height: 120px; }
+    .board-wrap { position: relative; border: 1px solid var(--hairline); border-radius: 0; padding: var(--space-xxs); background: var(--elevated); }
+    .board-inner { position: relative; overflow: hidden; border-radius: 0; line-height: 0; background: var(--canvas); }
+    #board { display: block; width: 300px; height: 600px; }
+    .overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-md); text-align: center; background: rgba(24, 24, 24, .92); line-height: 1.5; }
+    .overlay[hidden] { display: none; }
+    .overlay-box { max-width: 230px; }
+    .overlay-title { font-size: 26px; font-weight: 500; letter-spacing: -.36px; }
+    .overlay-copy { margin: var(--space-xxs) 0 var(--space-sm); color: var(--body); font-size: 13px; }
+    button { color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .primary { min-height: 48px; border: 0; border-radius: 0; padding: 14px 32px; color: var(--ink); background: var(--rosso); font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: 1.4px; text-transform: uppercase; transition: background .12s; }
+    .primary:active { background: var(--rosso-active); }
+    .secondary { width: 100%; min-height: 48px; border: 1px solid var(--body); border-radius: 0; padding: 13px var(--space-xs); color: var(--ink); background: transparent; font-size: 13px; font-weight: 600; letter-spacing: .65px; text-transform: uppercase; }
+    .secondary:active { border-color: var(--ink); background: var(--elevated); }
+    button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .auth-dialog { width: min(100% - 32px, 440px); max-width: 440px; padding: 0; border: 1px solid var(--hairline); border-radius: 0; color: var(--ink); background: var(--canvas); }
+    .auth-dialog::backdrop { background: rgba(0, 0, 0, .72); }
+    .auth-dialog-inner { padding: var(--space-md); }
+    .auth-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-xs); margin-bottom: var(--space-sm); }
+    .auth-dialog-title { margin: var(--space-xxs) 0 0; font-size: 26px; font-weight: 500; letter-spacing: -.36px; }
+    .auth-close { width: 40px; height: 40px; border: 1px solid var(--hairline); background: transparent; color: var(--body); font-size: 20px; }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: var(--space-sm); border-bottom: 1px solid var(--hairline); }
+    .auth-tab { min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--body); font-size: 13px; font-weight: 600; }
+    .auth-tab[aria-selected="true"] { border-bottom-color: var(--rosso); color: var(--ink); }
+    .auth-form { display: grid; gap: var(--space-xs); }
+    .auth-field { display: grid; gap: var(--space-xxxs); color: var(--body); font-size: 12px; }
+    .auth-field[hidden] { display: none; }
+    .auth-field input { width: 100%; height: 48px; border: 1px solid var(--hairline); border-radius: 0; padding: 0 12px; background: var(--elevated); color: var(--ink); font: inherit; font-size: 14px; }
+    .auth-field input:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .auth-message { min-height: 20px; margin: 0; color: var(--body); font-size: 12px; line-height: 1.5; }
+    .auth-message[data-kind="error"] { color: #ff897e; }
+    .auth-message[data-kind="success"] { color: #8fd0a6; }
+    .auth-submit { width: 100%; }
+    .auth-note { margin: var(--space-xs) 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .account-panel { display: grid; gap: var(--space-xs); }
+    .account-panel[hidden], #authPanel[hidden] { display: none; }
+    .account-email { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+    .account-copy { margin: 0; color: var(--body); font-size: 13px; line-height: 1.5; }
+    .cloud-status { min-height: 18px; margin: var(--space-xs) 0 0; color: var(--muted); text-align: center; font-size: 11px; }
+    .controls-list { display: grid; gap: var(--space-xxs); margin: var(--space-xs) 0 0; }
+    .keyrow { display: flex; justify-content: space-between; gap: var(--space-xxs); align-items: center; color: var(--body); font-size: 12px; }
+    kbd { min-width: 28px; padding: var(--space-xxxs) 6px; border: 1px solid var(--hairline); border-radius: 0; background: var(--canvas); color: var(--ink); text-align: center; font-family: inherit; font-size: 10px; font-weight: 600; line-height: 1.1; }
+    .tip { margin: var(--space-xs) 0 0; color: var(--body); font-size: 12px; line-height: 1.5; }
+    .mobile-controls { display: none; }
+    footer { margin-top: var(--space-md); color: var(--muted); text-align: center; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 740px) {
+      body { padding: var(--space-sm) var(--space-xs) var(--space-xs); }
+      header { margin-bottom: var(--space-sm); padding-bottom: var(--space-xs); }
+      .auth-identity { max-width: 120px; }
+      h1 { font-size: 36px; }
+      .game-layout { grid-template-columns: minmax(0, 318px); gap: var(--space-xs); }
+      .board-wrap { grid-row: 1; }
+      .side { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xxs); }
+      .side.left { grid-row: 2; }
+      .side.right { grid-row: 3; }
+      .card { padding: 12px; }
+      .stats-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-xxs); }
+      .stat + .stat { margin: 0; padding: 0 0 0 var(--space-xxs); border: 0; border-left: 1px solid var(--hairline); }
+      .stat-value { font-size: 20px; }
+      .next-wrap { height: 80px; }
+      #next, #hold { width: 80px; height: 80px; }
+      .controls-card { display: none; }
+      .mobile-controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-xxs); width: min(100%, 300px); margin: var(--space-xs) auto 0; }
+      .mobile-controls button { min-height: 48px; border: 1px solid var(--hairline); border-radius: 0; background: var(--elevated); color: var(--ink); font-size: 18px; font-weight: 600; touch-action: manipulation; }
+      .mobile-controls button:active { border-color: var(--rosso); color: var(--ink); }
+      .mobile-controls .drop { color: var(--rosso); }
+      footer { margin-top: var(--space-sm); }
+    }
+    @media (max-width: 350px) {
+      .game-layout { grid-template-columns: minmax(0, 1fr); }
+      .board-wrap, .board-inner { max-width: 100%; }
+      #board { width: 100%; height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="header-meta">
+        <div class="eyebrow">A little block of calm</div>
+        <div class="account-actions">
+          <span class="auth-identity" id="authIdentity">비회원</span>
+          <button class="primary header-auth-button" id="authOpenButton" type="button">로그인</button>
+        </div>
+      </div>
+      <h1>블록폴 <span style="color:#8e9aff">.</span></h1>
+      <p class="subtitle">블록을 쌓고, 흐름을 이어가세요.</p>
+    </header>
+
+    <section class="game-layout" aria-label="테트리스 게임">
+      <aside class="side left">
+        <div class="card stats-card" aria-live="polite">
+          <div class="stat"><div class="card-label">점수</div><div class="stat-value" id="score">0</div></div>
+          <div class="stat"><div class="card-label">최고</div><div class="stat-value" id="best">0</div></div>
+          <div class="stat"><div class="card-label">레벨</div><div class="stat-value" id="level">1</div></div>
+        </div>
+        <div class="card">
+          <div class="card-label">지운 줄</div>
+          <div class="stat-value" id="lines">0</div>
+        </div>
+        <div class="card controls-card">
+          <div class="card-label">조작 방법</div>
+          <div class="controls-list">
+            <div class="keyrow"><span>이동</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+            <div class="keyrow"><span>내리기</span><kbd>↓</kbd></div>
+            <div class="keyrow"><span>회전</span><kbd>↑</kbd> / <kbd>X</kbd></div>
+            <div class="keyrow"><span>홀드</span><kbd>C</kbd></div>
+            <div class="keyrow"><span>빠른 낙하</span><kbd>Space</kbd></div>
+            <div class="keyrow"><span>멈춤</span><kbd>P</kbd></div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="board-wrap">
+        <div class="board-inner">
+          <canvas id="board" width="300" height="600" aria-label="테트리스 보드"></canvas>
+          <div class="overlay" id="overlay">
+            <div class="overlay-box">
+              <div class="overlay-title" id="overlayTitle">준비됐나요?</div>
+              <p class="overlay-copy" id="overlayCopy">떨어지는 블록을 맞춰 한 줄을 완성해 보세요.</p>
+              <button class="primary" id="startButton">게임 시작</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side right">
+        <div class="card">
+          <div class="card-label">다음 블록</div>
+          <div class="next-wrap"><canvas id="next" width="120" height="120" aria-label="다음 블록"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-label">홀드 블록</div>
+          <div class="next-wrap"><canvas id="hold" width="120" height="120" aria-label="홀드 블록 없음"></canvas></div>
+        </div>
+        <div class="card controls-card">
+          <div class="card-label">작은 팁</div>
+          <p class="tip">한 번에 여러 줄을 지우면 더 높은 점수를 얻어요. 블록을 놓기 전에는 그림자로 위치를 확인할 수 있어요.</p>
+        </div>
+        <button class="secondary" id="pauseButton" type="button">일시정지 <span aria-hidden="true">Ⅱ</span></button>
+        <button class="secondary" id="restartButton" type="button">새 게임 시작</button>
+      </aside>
+    </section>
+
+    <div class="mobile-controls" aria-label="터치 조작">
+      <button type="button" data-action="left" aria-label="왼쪽 이동">←</button>
+      <button type="button" data-action="down" aria-label="아래 이동">↓</button>
+      <button type="button" data-action="rotate" aria-label="회전">↻</button>
+      <button type="button" data-action="right" aria-label="오른쪽 이동">→</button>
+      <button type="button" data-action="drop" class="drop" aria-label="빠른 낙하">⇊</button>
+    </div>
+    <footer>키보드 방향키로도 편하게 플레이할 수 있어요.</footer>
+  </main>
+
+  <dialog class="auth-dialog" id="authDialog" aria-labelledby="authDialogTitle">
+    <div class="auth-dialog-inner">
+      <div class="auth-dialog-heading">
+        <div>
+          <div class="eyebrow">PLAYER ACCOUNT</div>
+          <h2 class="auth-dialog-title" id="authDialogTitle">계정 로그인</h2>
+        </div>
+        <button class="auth-close" id="authCloseButton" type="button" aria-label="닫기">×</button>
+      </div>
+      <div id="authPanel">
+        <div class="auth-tabs" role="tablist" aria-label="로그인 또는 회원가입">
+          <button class="auth-tab" id="loginTab" type="button" role="tab" aria-selected="true" data-auth-mode="login">로그인</button>
+          <button class="auth-tab" id="signupTab" type="button" role="tab" aria-selected="false" data-auth-mode="signup">회원가입</button>
+        </div>
+        <form class="auth-form" id="authForm">
+          <label class="auth-field">이메일
+            <input id="authEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+          </label>
+          <label class="auth-field">비밀번호
+            <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="6" required>
+          </label>
+          <label class="auth-field" id="authPasswordConfirmField" hidden>비밀번호 확인
+            <input id="authPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="6" disabled>
+          </label>
+          <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+          <button class="primary auth-submit" id="authSubmit" type="submit">로그인</button>
+        </form>
+        <p class="auth-note">비밀번호는 6자 이상 입력해 주세요. 가입 직후 로그인하려면 Supabase에서 이메일 인증을 꺼야 합니다.</p>
+      </div>
+      <div class="account-panel" id="accountPanel" hidden>
+        <div class="card-label">로그인한 계정</div>
+        <div class="account-email" id="accountEmail"></div>
+        <p class="account-copy">이 계정으로 플레이한 최고 점수가 저장됩니다.</p>
+        <button class="secondary" id="logoutButton" type="button">로그아웃</button>
+      </div>
+    </div>
+  </dialog>
+  <p class="cloud-status" id="cloudStatus" role="status" aria-live="polite">로그인하면 최고 점수를 계정에 저장할 수 있어요.</p>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (() => {
+      // Supabase Dashboard > Project Settings > API에서 URL과 publishable/anon key를 넣으세요.
+      const SUPABASE_URL = 'https://vlgblluqucqmciprhadc.supabase.co';
+      const SUPABASE_PUBLIC_KEY = 'sb_publishable_keqS9nlD6AsgQfUfRfN4Yg_riDb_KJ4';
+      const supabaseConfigured = Boolean(
+        window.supabase?.createClient &&
+        !SUPABASE_URL.includes('YOUR_') &&
+        !SUPABASE_PUBLIC_KEY.includes('YOUR_')
+      );
+      const authClient = supabaseConfigured
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY)
+        : null;
+      const COLS = 10, ROWS = 20, CELL = 30;
+      const SHAPES = {
+        I: { color: '#52d9e8', matrix: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]] },
+        O: { color: '#f4ce62', matrix: [[1,1],[1,1]] },
+        T: { color: '#aa83ff', matrix: [[0,1,0],[1,1,1],[0,0,0]] },
+        S: { color: '#69df9a', matrix: [[0,1,1],[1,1,0],[0,0,0]] },
+        Z: { color: '#ff718c', matrix: [[1,1,0],[0,1,1],[0,0,0]] },
+        J: { color: '#6e9bff', matrix: [[1,0,0],[1,1,1],[0,0,0]] },
+        L: { color: '#ffa45e', matrix: [[0,0,1],[1,1,1],[0,0,0]] }
+      };
+      const boardCanvas = document.getElementById('board');
+      const ctx = boardCanvas.getContext('2d');
+      const nextCanvas = document.getElementById('next');
+      const nextCtx = nextCanvas.getContext('2d');
+      const holdCanvas = document.getElementById('hold');
+      const holdCtx = holdCanvas.getContext('2d');
+      const overlay = document.getElementById('overlay');
+      let board, bag, queue, active, score, lines, level, best, state, dropClock = 0, lastFrame = 0;
+      let heldType = null, canHold = true;
+      let softDropping = false;
+      let currentUser = null;
+      let authMode = 'login';
+      let scoreSaveQueue = Promise.resolve();
+      const authDialog = document.getElementById('authDialog');
+      const authForm = document.getElementById('authForm');
+      const authMessage = document.getElementById('authMessage');
+      const cloudStatus = document.getElementById('cloudStatus');
+      const authSubmit = document.getElementById('authSubmit');
+      let localBest = 0;
+      try { localBest = Number(localStorage.getItem('blockfall-best')) || 0; } catch (_) { localBest = 0; }
+      best = localBest;
+      document.getElementById('best').textContent = best.toLocaleString('ko-KR');
+
+      function setAuthMessage(message, kind = '') {
+        authMessage.textContent = message;
+        authMessage.dataset.kind = kind;
+      }
+      function setCloudStatus(message) { cloudStatus.textContent = message; }
+      function isEmailNotConfirmed(error) {
+        const code = String(error?.code || '').toLowerCase();
+        const message = String(error?.message || '').toLowerCase();
+        return code === 'email_not_confirmed' || message.includes('email not confirmed');
+      }
+      function authErrorMessage(error) {
+        const message = String(error?.message || '').toLowerCase();
+        if (isEmailNotConfirmed(error)) return '이 계정은 아직 미확인 상태입니다. 이메일 인증 없이 사용하려면 Supabase Authentication > Users에서 기존 계정을 삭제한 뒤 같은 이메일로 다시 가입해 주세요.';
+        if (message.includes('invalid login credentials')) return '이메일 또는 비밀번호를 확인해 주세요.';
+        if (message.includes('user already registered')) return '이미 가입된 이메일입니다. 로그인해 주세요.';
+        if (message.includes('password')) return '비밀번호 조건을 확인해 주세요.';
+        if (message.includes('fetch')) return 'Supabase에 연결할 수 없습니다. URL과 키를 확인해 주세요.';
+        return error?.message || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      }
+      function setAuthMode(mode) {
+        authMode = mode;
+        const isSignup = mode === 'signup';
+        document.getElementById('authDialogTitle').textContent = isSignup ? '새 계정 만들기' : '계정 로그인';
+        document.getElementById('loginTab').setAttribute('aria-selected', String(!isSignup));
+        document.getElementById('signupTab').setAttribute('aria-selected', String(isSignup));
+        document.getElementById('authPassword').autocomplete = isSignup ? 'new-password' : 'current-password';
+        const passwordConfirmField = document.getElementById('authPasswordConfirmField');
+        const passwordConfirm = document.getElementById('authPasswordConfirm');
+        passwordConfirmField.hidden = !isSignup;
+        passwordConfirm.disabled = !isSignup;
+        passwordConfirm.required = isSignup;
+        authSubmit.textContent = isSignup ? '회원가입' : '로그인';
+        setAuthMessage('');
+      }
+      function renderAuthSession(session) {
+        const nextUser = session?.user || null;
+        const userChanged = currentUser?.id !== nextUser?.id;
+        currentUser = nextUser;
+        const signedIn = Boolean(currentUser);
+        document.getElementById('authIdentity').textContent = currentUser?.email || '비회원';
+        document.getElementById('authOpenButton').textContent = signedIn ? '내 계정' : '로그인';
+        document.getElementById('authPanel').hidden = signedIn;
+        document.getElementById('accountPanel').hidden = !signedIn;
+        document.getElementById('accountEmail').textContent = currentUser?.email || '';
+        if (signedIn && userChanged) {
+          best = 0;
+          updateStats();
+          setCloudStatus('계정의 최고 점수를 불러오는 중...');
+          void loadAccountBest(currentUser);
+        } else if (!signedIn && userChanged) {
+          best = localBest;
+          updateStats();
+          setCloudStatus(supabaseConfigured
+            ? '로그인하면 최고 점수를 계정에 저장할 수 있어요.'
+            : 'Supabase 설정을 마치면 계정 기능을 사용할 수 있어요.');
+        }
+      }
+      async function loadAccountBest(user) {
+        const { data, error } = await authClient
+          .from('game_scores')
+          .select('best_score')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (currentUser?.id !== user.id) return;
+        if (error) {
+          setCloudStatus('점수 DB 설정이 필요합니다. supabase-setup.sql을 실행해 주세요.');
+          return;
+        }
+        if (data) best = Math.max(best, Number(data.best_score) || 0);
+        updateStats();
+        setCloudStatus(`계정 최고 점수 ${best.toLocaleString('ko-KR')}점`);
+      }
+      function saveGameScore(finalScore) {
+        const user = currentUser;
+        if (!authClient || !user) return;
+        scoreSaveQueue = scoreSaveQueue.then(() => persistGameScore(user, finalScore));
+      }
+      async function persistGameScore(user, finalScore) {
+        if (currentUser?.id !== user.id) return;
+        setCloudStatus('계정 점수를 저장하는 중...');
+        try {
+          const { data: existing, error: readError } = await authClient
+            .from('game_scores')
+            .select('best_score')
+            .eq('user_id', user.id)
+            .maybeSingle();
+          if (readError) throw readError;
+          const savedBest = Math.max(Number(existing?.best_score) || 0, finalScore);
+          const { error: writeError } = await authClient
+            .from('game_scores')
+            .upsert({ user_id: user.id, best_score: savedBest, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+          if (writeError) throw writeError;
+          best = Math.max(best, savedBest);
+          updateStats();
+          setCloudStatus(`계정 최고 점수 ${best.toLocaleString('ko-KR')}점`);
+        } catch (error) {
+          setCloudStatus(error?.code === '42P01' || String(error?.message || '').includes('game_scores')
+            ? '점수 DB 설정이 필요합니다. supabase-setup.sql을 실행해 주세요.'
+            : '점수를 저장하지 못했습니다. 연결과 DB 권한을 확인해 주세요.');
+        }
+      }
+
+      function shuffledBag() {
+        const types = Object.keys(SHAPES);
+        for (let i = types.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [types[i], types[j]] = [types[j], types[i]];
+        }
+        return types;
+      }
+      function nextType() {
+        if (!bag.length) bag = shuffledBag();
+        return bag.pop();
+      }
+      function refillQueue() { while (queue.length < 5) queue.push(nextType()); }
+      function makePiece(type) {
+        const matrix = SHAPES[type].matrix.map(row => row.slice());
+        return { type, matrix, color: SHAPES[type].color, x: Math.floor((COLS - matrix[0].length) / 2), y: -1 };
+      }
+      function resetGame() {
+        board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+        bag = []; queue = []; refillQueue();
+        score = 0; lines = 0; level = 1; state = 'playing'; dropClock = 0;
+        heldType = null; canHold = true;
+        active = makePiece(queue.shift()); refillQueue();
+        overlay.hidden = true;
+        updateStats(); draw();
+        if (collides(active, 0, 0, active.matrix)) endGame();
+      }
+      function updateStats() {
+        document.getElementById('score').textContent = score.toLocaleString('ko-KR');
+        document.getElementById('lines').textContent = lines.toLocaleString('ko-KR');
+        document.getElementById('level').textContent = level;
+        document.getElementById('best').textContent = best.toLocaleString('ko-KR');
+        drawNext();
+        drawHold();
+      }
+      function collides(piece, dx, dy, matrix) {
+        for (let y = 0; y < matrix.length; y++) for (let x = 0; x < matrix[y].length; x++) {
+          if (!matrix[y][x]) continue;
+          const bx = piece.x + dx + x, by = piece.y + dy + y;
+          if (bx < 0 || bx >= COLS || by >= ROWS) return true;
+          if (by >= 0 && board[by][bx]) return true;
+        }
+        return false;
+      }
+      function move(dx, dy) {
+        if (state !== 'playing' || !active || collides(active, dx, dy, active.matrix)) return false;
+        active.x += dx; active.y += dy;
+        if (dy > 0) score += dy;
+        updateStats(); draw(); return true;
+      }
+      function rotate() {
+        if (state !== 'playing' || !active) return;
+        const m = active.matrix;
+        const rotated = m[0].map((_, i) => m.map(row => row[i]).reverse());
+        for (const kick of [0, -1, 1, -2, 2]) {
+          if (!collides(active, kick, 0, rotated)) { active.x += kick; active.matrix = rotated; draw(); return; }
+        }
+      }
+      function hardDrop() {
+        if (state !== 'playing' || !active) return;
+        let distance = 0;
+        while (!collides(active, 0, 1, active.matrix)) { active.y++; distance++; }
+        score += distance * 2;
+        lockPiece();
+      }
+      function holdPiece() {
+        if (state !== 'playing' || !active || !canHold) return;
+        const outgoingType = active.type;
+        if (heldType === null) {
+          heldType = outgoingType;
+          active = makePiece(queue.shift());
+          refillQueue();
+        } else {
+          active = makePiece(heldType);
+          heldType = outgoingType;
+        }
+        canHold = false;
+        dropClock = 0;
+        if (collides(active, 0, 0, active.matrix)) { endGame(); return; }
+        updateStats(); draw();
+      }
+      function lockPiece() {
+        let overflow = false;
+        active.matrix.forEach((row, y) => row.forEach((value, x) => {
+          if (!value) return;
+          const by = active.y + y, bx = active.x + x;
+          if (by < 0) overflow = true; else board[by][bx] = active.color;
+        }));
+        if (overflow) { endGame(); return; }
+        let cleared = 0;
+        for (let y = ROWS - 1; y >= 0;) {
+          if (board[y].every(Boolean)) { board.splice(y, 1); board.unshift(Array(COLS).fill(null)); cleared++; }
+          else y--;
+        }
+        if (cleared) {
+          score += [0, 100, 300, 500, 800][cleared] * level;
+          lines += cleared;
+          level = Math.floor(lines / 10) + 1;
+        }
+        canHold = true;
+        updateStats();
+        active = makePiece(queue.shift()); refillQueue();
+        if (collides(active, 0, 0, active.matrix)) { endGame(); return; }
+        draw();
+      }
+      function endGame() {
+        state = 'over'; softDropping = false;
+        if (score > best) {
+          best = score;
+          if (!currentUser) {
+            localBest = best;
+            try { localStorage.setItem('blockfall-best', String(localBest)); } catch (_) {}
+          }
+        }
+        updateStats();
+        void saveGameScore(score);
+        showOverlay('게임 오버', `최종 점수 ${score.toLocaleString('ko-KR')}점 · ${lines}줄을 지웠어요.`, '다시 도전');
+        draw();
+      }
+      function showOverlay(title, copy, buttonText) {
+        document.getElementById('overlayTitle').textContent = title;
+        document.getElementById('overlayCopy').textContent = copy;
+        document.getElementById('startButton').textContent = buttonText;
+        overlay.hidden = false;
+      }
+      function togglePause() {
+        if (state === 'playing') { state = 'paused'; softDropping = false; showOverlay('잠시 멈춤', '준비되면 이어서 플레이하세요.', '계속하기'); }
+        else if (state === 'paused') { state = 'playing'; overlay.hidden = true; lastFrame = performance.now(); }
+      }
+      function drawCell(context, x, y, size, color, ghost = false) {
+        const inset = ghost ? 3 : 1.5;
+        const px = x * size + inset, py = y * size + inset, side = size - inset * 2;
+        if (ghost) {
+          context.save(); context.globalAlpha = .36; context.strokeStyle = color; context.lineWidth = 1.5;
+          context.beginPath(); context.roundRect(px + .75, py + .75, side - 1.5, side - 1.5, 5); context.stroke(); context.restore();
+          return;
+        }
+        const gradient = context.createLinearGradient(px, py, px + side, py + side);
+        gradient.addColorStop(0, color); gradient.addColorStop(1, shade(color, -.2));
+        context.fillStyle = gradient;
+        context.beginPath(); context.roundRect(px, py, side, side, Math.max(3, size * .18)); context.fill();
+        context.fillStyle = 'rgba(255,255,255,.3)';
+        context.beginPath(); context.roundRect(px + 3, py + 2, side - 6, Math.max(2, size * .12), 3); context.fill();
+        context.strokeStyle = 'rgba(255,255,255,.14)'; context.lineWidth = 1;
+        context.beginPath(); context.roundRect(px + .5, py + .5, side - 1, side - 1, Math.max(3, size * .18)); context.stroke();
+      }
+      function shade(hex, amount) {
+        const num = parseInt(hex.slice(1), 16), r = Math.max(0, Math.min(255, (num >> 16) + 255 * amount));
+        const g = Math.max(0, Math.min(255, ((num >> 8) & 255) + 255 * amount));
+        const b = Math.max(0, Math.min(255, (num & 255) + 255 * amount));
+        return `rgb(${r},${g},${b})`;
+      }
+      function draw() {
+        if (!board) return;
+        ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+        ctx.fillStyle = '#181818'; ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
+        ctx.strokeStyle = 'rgba(255,255,255,.075)'; ctx.lineWidth = 1;
+        for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * CELL + .5, 0); ctx.lineTo(x * CELL + .5, ROWS * CELL); ctx.stroke(); }
+        for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * CELL + .5); ctx.lineTo(COLS * CELL, y * CELL + .5); ctx.stroke(); }
+        for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (board[y][x]) drawCell(ctx, x, y, CELL, board[y][x]);
+        if (active) {
+          let ghostY = active.y;
+          while (!collides({ ...active, y: ghostY }, 0, 1, active.matrix)) ghostY++;
+          active.matrix.forEach((row, y) => row.forEach((v, x) => {
+            if (!v) return;
+            const gx = active.x + x, gy = ghostY + y;
+            if (gy >= 0) drawCell(ctx, gx, gy, CELL, active.color, true);
+          }));
+          active.matrix.forEach((row, y) => row.forEach((v, x) => {
+            if (!v) return;
+            const by = active.y + y;
+            if (by >= 0) drawCell(ctx, active.x + x, by, CELL, active.color);
+          }));
+        }
+      }
+      function drawPreview(context, canvas, type) {
+        if (!context) return;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        if (!type) return;
+        const shape = SHAPES[type], matrix = shape.matrix;
+        const size = 24, width = matrix[0].length * size, height = matrix.length * size;
+        const ox = (canvas.width - width) / 2, oy = (canvas.height - height) / 2;
+        matrix.forEach((row, y) => row.forEach((v, x) => {
+          if (!v) return;
+          const px = ox + x * size + 2, py = oy + y * size + 2, side = size - 4;
+          context.fillStyle = shape.color; context.beginPath(); context.roundRect(px, py, side, side, 5); context.fill();
+          context.fillStyle = 'rgba(255,255,255,.3)'; context.beginPath(); context.roundRect(px + 3, py + 2, side - 6, 3, 2); context.fill();
+        }));
+      }
+      function drawNext() {
+        if (!queue) return;
+        drawPreview(nextCtx, nextCanvas, queue[0]);
+      }
+      function drawHold() {
+        holdCanvas.setAttribute('aria-label', heldType ? `홀드 블록 ${heldType}` : '홀드 블록 없음');
+        drawPreview(holdCtx, holdCanvas, heldType);
+      }
+      function frame(now) {
+        const delta = Math.min(now - (lastFrame || now), 100); lastFrame = now;
+        if (state === 'playing') {
+          dropClock += delta;
+          const interval = softDropping ? 45 : Math.max(90, 800 * Math.pow(.82, level - 1));
+          if (dropClock >= interval) {
+            dropClock = 0;
+            if (!move(0, 1)) lockPiece();
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+      function action(name) {
+        if (name === 'left') move(-1, 0);
+        if (name === 'right') move(1, 0);
+        if (name === 'down') move(0, 1);
+        if (name === 'rotate') rotate();
+        if (name === 'drop') hardDrop();
+      }
+      document.addEventListener('keydown', event => {
+        const key = event.key.toLowerCase();
+        if (key === 'c') {
+          if (event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName))) return;
+          event.preventDefault();
+          if (!event.repeat) holdPiece();
+          return;
+        }
+        if (['arrowleft','arrowright','arrowdown','arrowup',' ','x','p','enter'].includes(key)) event.preventDefault();
+        if (key === 'p' || key === 'escape') { togglePause(); return; }
+        if ((key === 'enter' || key === ' ') && (state === 'ready' || state === 'over')) { resetGame(); return; }
+        if (key === 'arrowleft' || key === 'a') action('left');
+        else if (key === 'arrowright' || key === 'd') action('right');
+        else if (key === 'arrowup' || key === 'x' || key === 'w') action('rotate');
+        else if (key === ' ') action('drop');
+        else if (key === 'arrowdown' || key === 's') { softDropping = true; move(0, 1); }
+      });
+      document.addEventListener('keyup', event => { if (event.key === 'ArrowDown' || event.key.toLowerCase() === 's') softDropping = false; });
+      document.getElementById('startButton').addEventListener('click', () => {
+        if (state === 'paused') { state = 'playing'; overlay.hidden = true; lastFrame = performance.now(); }
+        else resetGame();
+      });
+      document.getElementById('restartButton').addEventListener('click', resetGame);
+      document.getElementById('pauseButton').addEventListener('click', togglePause);
+      document.getElementById('authOpenButton').addEventListener('click', () => {
+        setAuthMode(authMode);
+        authDialog.showModal();
+      });
+      document.getElementById('authCloseButton').addEventListener('click', () => authDialog.close());
+      authDialog.addEventListener('click', event => { if (event.target === authDialog) authDialog.close(); });
+      document.querySelectorAll('[data-auth-mode]').forEach(button => {
+        button.addEventListener('click', () => setAuthMode(button.dataset.authMode));
+      });
+      authForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value;
+        if (authMode === 'signup' && password !== document.getElementById('authPasswordConfirm').value) {
+          setAuthMessage('비밀번호가 서로 일치하지 않습니다.', 'error');
+          return;
+        }
+        if (!authClient) {
+          setAuthMessage(window.supabase?.createClient
+            ? 'index.html에서 Supabase URL과 publishable/anon 키를 먼저 설정해 주세요.'
+            : 'Supabase 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.', 'error');
+          return;
+        }
+        authSubmit.disabled = true;
+        authSubmit.textContent = authMode === 'signup' ? '가입 중...' : '로그인 중...';
+        setAuthMessage('');
+        try {
+          const result = authMode === 'signup'
+            ? await authClient.auth.signUp({ email, password })
+            : await authClient.auth.signInWithPassword({ email, password });
+          if (result.error) throw result.error;
+          if (authMode === 'signup' && !result.data.session) {
+            document.getElementById('authPassword').value = '';
+            document.getElementById('authPasswordConfirm').value = '';
+            setAuthMode('login');
+            setAuthMessage('가입 요청은 처리됐지만 자동 로그인되지 않았습니다. Supabase에서 Confirm email 설정과 Authentication > Users의 계정 상태를 확인해 주세요.', 'error');
+            return;
+          }
+          renderAuthSession(result.data.session);
+          authDialog.close();
+          authForm.reset();
+          setAuthMode('login');
+        } catch (error) {
+          setAuthMessage(authErrorMessage(error), 'error');
+        } finally {
+          authSubmit.disabled = false;
+          authSubmit.textContent = authMode === 'signup' ? '회원가입' : '로그인';
+        }
+      });
+      document.getElementById('logoutButton').addEventListener('click', async () => {
+        if (!authClient) return;
+        const { error } = await authClient.auth.signOut();
+        if (error) {
+          setCloudStatus(authErrorMessage(error));
+          return;
+        }
+        authDialog.close();
+      });
+      if (!window.supabase?.createClient) {
+        setCloudStatus('Supabase 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+      } else if (!supabaseConfigured) {
+        setCloudStatus('index.html에 Supabase URL과 publishable/anon 키를 입력해 주세요.');
+      } else {
+        authClient.auth.onAuthStateChange((_event, session) => {
+          setTimeout(() => renderAuthSession(session), 0);
+        });
+      }
+      document.querySelectorAll('[data-action]').forEach(button => {
+        const name = button.dataset.action;
+        button.addEventListener('pointerdown', event => { event.preventDefault(); if (name === 'down') { softDropping = true; move(0, 1); } else action(name); });
+        button.addEventListener('pointerup', () => { if (name === 'down') softDropping = false; });
+        button.addEventListener('pointerleave', () => { if (name === 'down') softDropping = false; });
+        button.addEventListener('pointercancel', () => { if (name === 'down') softDropping = false; });
+      });
+      state = 'ready'; score = 0; lines = 0; level = 1;
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(null)); bag = []; queue = []; refillQueue();
+      updateStats(); draw(); requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
